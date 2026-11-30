@@ -65,7 +65,6 @@ class SidePaneActivity : Activity(), SurfaceHolder.Callback {
         activeInstance = WeakReference(this)
 
         window.addFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON)
-        applyImmersiveFullscreen()
 
         val root = FrameLayout(this).apply {
             setBackgroundColor(Color.BLACK)
@@ -156,6 +155,7 @@ class SidePaneActivity : Activity(), SurfaceHolder.Callback {
         root.addView(controlBar)
 
         setContentView(root)
+        applyImmersiveFullscreen()
 
         touchHandler = TouchInputHandler { payload ->
             streamClient?.sendTouch(payload)
@@ -371,7 +371,7 @@ class SidePaneActivity : Activity(), SurfaceHolder.Callback {
 
     override fun surfaceDestroyed(holder: SurfaceHolder) {}
 
-    @Suppress("DEPRECATION")
+    @Deprecated("Deprecated in Java")
     override fun onBackPressed() {
         stopAndReturnToPhoneBox()
     }
@@ -410,7 +410,7 @@ class SidePaneActivity : Activity(), SurfaceHolder.Callback {
     private fun applyImmersiveFullscreen() {
         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.R) {
             window.setDecorFitsSystemWindows(false)
-            window.insetsController?.let { c ->
+            runCatching { window.insetsController }?.getOrNull()?.let { c ->
                 c.hide(WindowInsets.Type.statusBars() or WindowInsets.Type.navigationBars())
                 c.systemBarsBehavior = WindowInsetsController.BEHAVIOR_SHOW_TRANSIENT_BARS_BY_SWIPE
             }
