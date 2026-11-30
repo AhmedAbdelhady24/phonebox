@@ -50,6 +50,7 @@ import androidx.webkit.WebViewCompat
 import androidx.webkit.WebViewFeature
 import org.json.JSONArray
 import org.json.JSONObject
+import net.oxog.phonebox.deskpanel.sidepane.SidePaneActivity
 import java.util.concurrent.Executors
 import java.util.concurrent.RejectedExecutionException
 import java.util.Locale
@@ -1129,6 +1130,27 @@ class MainActivity : Activity(), SensorEventListener {
 
         @JavascriptInterface
         fun cancelListening(key: String, id: Int) { if (ok(key) && id > 0) dictation.cancel(id) }
+
+        /** Opens the embedded SidePane second-screen streaming view for the connected Mac. */
+        @JavascriptInterface
+        fun openSidePane(key: String, port: Int, preferHevc: Boolean, batterySaver: Boolean) {
+            if (!ok(key)) return
+            val isUsb = link.route == AgentLink.Route.USB
+            val hosts = if (isUsb) listOf("127.0.0.1")
+            else (listOf("127.0.0.1") + (link.activePc()?.hosts ?: emptyList())).distinct()
+            val transport = if (isUsb) "usb" else "wifi"
+            val safePort = port.coerceIn(1024, 65535)
+            runOnUiThread {
+                if (isFinishing || isDestroyed) return@runOnUiThread
+                SidePaneActivity.launch(this@MainActivity, hosts, safePort, transport, preferHevc, batterySaver)
+            }
+        }
+
+        /** Closes the embedded SidePane view and returns to the PhoneBox desk panel. */
+        @JavascriptInterface
+        fun closeSidePane(key: String) {
+            if (ok(key)) SidePaneActivity.closeActive()
+        }
     }
 
     companion object {

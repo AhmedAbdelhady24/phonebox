@@ -27,6 +27,9 @@ ios/PhoneBox/Support/Info.plist
 ios/PhoneBox/build/
 DerivedData/
 
+# macOS SwiftPM helper
+macos/SidePaneHelper/.build/
+
 # Local tooling / personal data
 .temp_files/
 .playwright-mcp/

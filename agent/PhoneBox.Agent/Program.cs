@@ -159,6 +159,8 @@ AddMonitor<RuleEngine>(builder.Services);
 AddMonitor<ChargeGuard>(builder.Services);
 // the phone's microphone into a virtual cable (off by default)
 AddMonitor<PhoneMic>(builder.Services);
+// macOS second-screen streaming via embedded SidePaneHelper (off by default)
+AddMonitor<SidePaneService>(builder.Services);
 builder.Services.AddHostedService<Tray>();
 
 var app = builder.Build();
@@ -186,8 +188,9 @@ if (portProblem is "in-use" or "reserved")
     app.Logger.LogInformation("port {Port} is free again: starting", Port);
 }
 {
-    // the phone acts on it through a shortcut command and reads it in /api/state (see PhoneDevices)
+    // the phone acts on them through shortcut commands and reads them in /api/state (see PhoneDevices)
     PhoneDevices.Mic = app.Services.GetRequiredService<PhoneMic>();
+    PhoneDevices.SidePane = app.Services.GetRequiredService<SidePaneService>();
 }
 
 var adbReverse = app.Services.GetRequiredService<AdbReverse>();
@@ -448,7 +451,7 @@ app.MapGet("/api/settings", (HttpRequest req, ConfigStore cfg, HttpResponse res)
     return Results.Text(settings.ToJsonString(ConfigStore.WriteOpts), "application/json; charset=utf-8");
 });
 
-app.MapPut("/api/settings", async (HttpRequest req, ConfigStore cfg, ControlDeck deck, PhotoFrame photos, CameraFeeds cameras, ShortcutIconUploads icons, ILogger<Program> log, CancellationToken ct) =>
+app.MapPut("/api/settings", async (HttpRequest req, ConfigStore cfg, ControlDeck deck, PhotoFrame photos, CameraFeeds cameras, ShortcutIconUploads icons, SidePaneService sidePane, ILogger<Program> log, CancellationToken ct) =>
 {
     if (req.ContentType?.StartsWith("application/json") != true) return Results.StatusCode(415);
     using var r = new StreamReader(req.Body);
@@ -494,6 +497,7 @@ app.MapPut("/api/settings", async (HttpRequest req, ConfigStore cfg, ControlDeck
     deck.StopDisabledControls();
     photos.SettingsSaved();
     cameras.SettingsSaved();
+    sidePane.SettingsSaved();
     deck.ReconcileRadios(waitForGate: true);
     icons.Cleanup(() => cfg.Get().Shortcuts.Select(s => s.Id)); // drop uploads for shortcuts that got deleted
     ShortcutIcons.ClearHasIconCache();
@@ -610,6 +614,13 @@ app.MapPost("/api/phone-mic/setup", async (ConfigStore cfg, CancellationToken ct
 });
 app.MapPost("/api/phone/open", async (AdbReverse adb) => { await adb.OpenPanelAsync(); return Results.Ok(); });
 
+// Second screen (SidePane, macOS only): status & toggle stay local-only; /api/sidepane/stop is also allowed from the phone
+// so tapping "Back to PhoneBox" inside the Android streaming view tears down the macOS virtual display cleanly.
+app.MapGet("/api/sidepane", (SidePaneService sp) => Results.Json(new { sidePane = sp.Snapshot() }));
+app.MapPost("/api/sidepane/toggle", (SidePaneService sp) =>
+    sp.Toggle() is { } err ? Results.BadRequest(new { error = err }) : Results.Json(new { ok = true, active = sp.Active }));
+app.MapPost("/api/sidepane/stop", (SidePaneService sp) => { sp.Stop(); return Results.Ok(new { ok = true, active = false }); });
+
 // Widget types and page templates for the settings page's layout editor.
 app.MapGet("/api/catalog", () => Results.Text($"{{\"cols\":{Catalog.Cols},\"rows\":{Catalog.Rows},\"maxRows\":{Catalog.MaxRows},\"widgets\":{Catalog.WidgetsJson},\"templates\":{Catalog.TemplatesJson}}}",
     "application/json; charset=utf-8"));
@@ -685,6 +696,7 @@ object State(IServiceProvider sp, long? ev, bool includeAndroid = true)
         toggles = Shortcuts.States(sp.GetRequiredService<ConfigStore>().Get(), push, sp.GetRequiredService<AudioControl>()),
         cycles = Shortcuts.CycleStates(sp.GetRequiredService<ConfigStore>().Get()),
         phoneMic = sp.GetRequiredService<PhoneMic>().PhoneState(),
+        sidePane = sp.GetRequiredService<SidePaneService>().PhoneState(),
     };
 }
 

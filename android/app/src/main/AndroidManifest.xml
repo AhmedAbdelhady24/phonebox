@@ -94,6 +94,15 @@
             android:label="@string/bridge_title"
             android:theme="@android:style/Theme.Material.NoActionBar" />
 
+        <!-- Embedded SidePane second-screen streaming view (macOS virtual display). -->
+        <activity
+            android:name=".sidepane.SidePaneActivity"
+            android:configChanges="orientation|screenSize|screenLayout|smallestScreenSize|keyboard|keyboardHidden|navigation|uiMode|density"
+            android:exported="false"
+            android:launchMode="singleTop"
+            android:screenOrientation="fullSensor"
+            android:theme="@style/Theme.DeskPanel" />
+
         <!-- What a long press on the Send to Mac tile opens. Android sends a tile's long press to the one activity of the app
              that has this filter, for every tile of the app, so the PhoneBox tile's goes here too: BridgeActivity hands that
              one on to App info, as before. Disabled until Phone bridge is turned on (BridgeEntryPoints), so for everyone

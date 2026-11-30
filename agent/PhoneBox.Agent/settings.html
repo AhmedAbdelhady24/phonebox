@@ -959,6 +959,22 @@ nav a.on::before { color: var(--accent); }
         <div class="row" style="margin-top:8px"><button class="btn sm" id="bridgeTest" onclick="bridgeTest()" data-i18n="s.bridge.test">Send a test notification</button></div>
       </div>
 
+      <div class="card" id="sidePaneCard" style="display:none">
+        <h3>Second screen (SidePane)</h3>
+        <p class="hint" style="margin:0 0 12px">Turn your connected Android phone into a touch-enabled virtual second monitor for this Mac (off by default). Enable it here, save, then tap the <b>Second Screen</b> shortcut (<code>builtin:sidepane</code>) on the phone or start it below.</p>
+        <div class="row" style="margin-bottom:10px"><label class="switch"><input type="checkbox" data-bind="sidePane.enabled" aria-labelledby="sidePaneEnabledLabel"><span></span></label> <span id="sidePaneEnabledLabel">Allow the phone to act as a second screen</span></div>
+        <div class="grid2">
+          <div class="field"><label for="sidePaneMode">Display mode</label><select id="sidePaneMode" data-bind="sidePane.mode"><option value="extend">Extend (virtual second display)</option><option value="mirror">Mirror main display</option></select></div>
+          <div class="field"><label for="sidePanePos">Virtual display position</label><select id="sidePanePos" data-bind="sidePane.position"><option value="right">Right of main screen</option><option value="left">Left of main screen</option><option value="above">Above main screen</option><option value="below">Below main screen</option></select></div>
+          <div class="field"><label for="sidePanePort">Stream port</label><input id="sidePanePort" type="number" min="1024" max="65535" data-bind="sidePane.port" data-type="int"></div>
+        </div>
+        <div class="row" style="margin:4px 0 8px">
+          <label class="check"><input type="checkbox" data-bind="sidePane.preferHevc"> <span>Prefer HEVC (H.265) when available</span></label>
+          <label class="check"><input type="checkbox" data-bind="sidePane.batterySaver"> <span>Battery saver (lower FPS / resolution)</span></label>
+        </div>
+        <div class="row"><button class="btn sm" id="sidePaneToggle">Start / stop second screen</button><span class="hint" id="sidePaneState" aria-live="polite"></span></div>
+      </div>
+
       <div class="card">
         <h3 data-i18n="s.llamaswap.title">llama-swap stats</h3>
         <p class="hint" style="margin:0 0 12px" data-i18n="s.llamaswap.hint">Show the llama-swap router on a llama-swap widget: which models are loaded, the requests in flight with their elapsed time, requests and tokens for today, and the generation speed (off by default). Only counters, model names, the router version, the time of the last request, and the id and elapsed time of each in-flight request are sent to the phone — no prompts, requests or responses.</p>
@@ -1354,6 +1370,7 @@ const PRESETS_MACOS = [
   ['builtin:monitor-off', 'Built-in: sleep the display'],
   ['builtin:lock', 'Built-in: lock (sleeps the display)'],
   ['builtin:wake', 'Built-in: wake a computer (Wake-on-LAN; args: MAC)'],
+  ['builtin:sidepane', 'Built-in: second screen (SidePane) toggle (args: start or stop)'],
 ];
 const presets = () => (osName === 'linux' ? PRESETS_LINUX : osName === 'macos' ? PRESETS_MACOS : PRESETS);
 const PRESETS = [
@@ -3193,6 +3210,33 @@ $('phoneMicMute').onclick = async () => {
 };
 setInterval(renderPhoneMicState, 2000);
 
+// Second screen (SidePane): live state under Settings (macOS only).
+async function renderSidePaneState() {
+  if (document.hidden || !$('sidePaneState') || osName !== 'macos') return;
+  try {
+    const s = await (await fetch('/api/sidepane', { cache: 'no-store' })).json();
+    const parts = [];
+    if (!s.enabled) parts.push('Off');
+    else if (s.active) parts.push('Streaming on port ' + s.port + ' (' + s.mode + ')');
+    else parts.push(s.helperFound ? 'Ready' : 'Helper binary not built');
+    if (s.error) parts.push(s.error);
+    $('sidePaneState').textContent = parts.join(' · ');
+    $('sidePaneToggle').disabled = !s.enabled;
+    $('sidePaneToggle').textContent = s.active ? 'Stop second screen' : 'Start second screen';
+  } catch (_) { $('sidePaneState').textContent = ''; }
+}
+$('sidePaneToggle').onclick = async () => {
+  const b = $('sidePaneToggle');
+  b.disabled = true;
+  try {
+    const r = await (await fetch('/api/sidepane/toggle', { method: 'POST' })).json();
+    if (r.error) toast(r.error, true);
+  } catch (_) {}
+  b.disabled = false;
+  renderSidePaneState();
+};
+setInterval(renderSidePaneState, 2000);
+
 $('obsTest').onclick = async () => {
   $('obsState').textContent = 'connecting…';
   try {
@@ -4615,6 +4659,7 @@ async function loadInfo() {
     $('deviceBatteriesCard').hidden = osName !== 'windows'; // the Corsair reader is Windows only
     $('followComputerLockOption').style.display = osName === 'macos' ? '' : 'none';
     $('bridgeCard').style.display = osName === 'macos' ? '' : 'none';
+    if ($('sidePaneCard')) { $('sidePaneCard').style.display = osName === 'macos' ? '' : 'none'; if (osName === 'macos') renderSidePaneState(); }
     $('bridgeRefused').hidden = !(osName === 'macos' && i.bridgeRefused);
     $('adbFound').textContent = i.adb ? t('s.conn.adbFound', { path: i.adb }) : t('s.conn.adbNotFound') + ' — ' + ({ linux: 'sudo apt install adb', macos: 'brew install android-platform-tools' }[osName] || 'winget install Google.PlatformTools');
     $('appMissing').hidden = !(i.appMissing && i.appMissing.length);

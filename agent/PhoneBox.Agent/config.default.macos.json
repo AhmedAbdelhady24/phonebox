@@ -55,6 +55,9 @@
   // so apps pick the cable's other end as their microphone. Settings › General › Phone mic › Set up turns it on and fetches
   // scrcpy-server 5.0.1 from GitHub if it is missing ("serverPath": null = the copy next to this file)
   "phoneMic": { "enabled": false, "source": "mic-camcorder", "endpoint": "CABLE Input", "latencyMs": 50, "maxBufferMs": 150, "gain": 1, "serverPath": null, "startMuted": false },
+  // Second screen (SidePane, macOS, off by default): turns the connected Android phone into a touch-enabled virtual second monitor.
+  // Enable in Settings › General › Second screen (SidePane), then tap the Second Screen shortcut (builtin:sidepane) on the phone.
+  "sidePane": { "enabled": false, "port": 7337, "mode": "extend", "position": "right", "preferHevc": true, "batterySaver": false, "helperPath": null },
   // Steam friends widget: enter your SteamID64 and a user Web API key in Settings › General (see docs/STEAM.md)
   "steam": { "enabled": false, "steamId": null, "apiKey": null },
   // MQTT broker (off by default; Settings › General › MQTT, see docs/MQTT.md). The agent connects, the phone never sees any of it.
@@ -114,6 +117,7 @@
     { "id": "settings", "label": "Settings", "icon": "\u2699\ufe0f", "color": "#94a3b8", "cmd": "open", "args": "-a \"System Settings\"" },
     { "id": "monitor", "label": "Activity Monitor", "icon": "\ud83d\udcca", "color": "#22c55e", "cmd": "open", "args": "-a \"Activity Monitor\"" },
     { "id": "mute", "label": "Mute", "icon": "\ud83d\udd07", "color": "#f59e0b", "cmd": "builtin:mute" },
+    { "id": "sidepane", "label": "Second Screen", "icon": "\ud83d\udda5\ufe0f", "color": "#14b8a6", "cmd": "builtin:sidepane" },
     { "id": "monitoroff", "label": "Screen Off", "icon": "\ud83c\udf19", "color": "#6366f1", "cmd": "builtin:monitor-off" },
     { "id": "lock", "label": "Lock", "icon": "\ud83d\udd12", "color": "#ef4444", "cmd": "builtin:lock" }
   ]

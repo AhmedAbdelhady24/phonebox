@@ -80,6 +80,8 @@ public sealed class AgentConfig
     public MqttConfig Mqtt { get; set; } = new();
     /// <summary>The phone's microphone, played into a virtual audio cable (Windows; off by default).</summary>
     public PhoneMicConfig PhoneMic { get; set; } = new();
+    /// <summary>Embedded SidePane second screen (macOS; off by default).</summary>
+    public SidePaneConfig SidePane { get; set; } = new();
 
     /// <summary>The pages a phone shows: its own selection (Settings › Phones), or all of them.</summary>
     public IEnumerable<PageConfig> PagesFor(string? deviceId)
@@ -132,7 +134,7 @@ public sealed class AgentConfig
         shortcuts = Shortcuts.Select(s =>
         {
             var pic = shortcutIcon?.Invoke(s);
-            return new { s.Id, s.Label, s.Icon, s.Color, iconSize = s.IconSize, toggle = s.Toggle || s.Cmd is "builtin:mute" or PhoneDevices.MicCmd, hold = s.LongPress is not null, cycle = s.Cmd == "builtin:cycle" && s.Cycle is { Count: > 0 }, iconRev = pic?.Rev, iconUpload = pic?.Upload == true };
+            return new { s.Id, s.Label, s.Icon, s.Color, iconSize = s.IconSize, toggle = s.Toggle || s.Cmd is "builtin:mute" or PhoneDevices.MicCmd or PhoneDevices.SidePaneCmd, hold = s.LongPress is not null, cycle = s.Cmd == "builtin:cycle" && s.Cycle is { Count: > 0 }, iconRev = pic?.Rev, iconUpload = pic?.Upload == true };
         }),
         // names, what a rule reacts to and its action (the phone keeps a rule's page and, for the "night" action,
         // shows the night screen while the rule is active); what a rule matches on stays here
@@ -146,6 +148,8 @@ public sealed class AgentConfig
         // the bridge switches: the phone's Phone bridge screen follows them (nothing here is a secret). "supported" is what the
         // panel's Phone bridge button waits for: on Windows and Linux there is no bridge, and the screen could only say so.
         bridge = new { Bridge.Clipboard, Bridge.Notifications, Bridge.CopyCodes, supported = bridgeExists ?? BridgeConfig.PlatformHasBridge },
+        // SidePane second screen (macOS): only safe public fields; HelperPath stays on this computer.
+        sidePane = new { SidePane.Enabled, SidePane.Port, SidePane.PreferHevc, SidePane.BatterySaver, supported = SidePaneConfig.PlatformSupported },
         // Home Assistant dashboard widget: the server's address, which the phone opens itself; the token stays here.
         // Sent only while a page this phone shows has such a widget; with a .local name, its IP addresses to try too (HaAddress).
         homeAssistant = PagesFor(deviceId).SelectMany(p => p.Widgets ?? []).SelectMany(w => new[] { w }.Concat(StackWidgets.Children(w)
@@ -687,6 +691,29 @@ public sealed class PhoneMicConfig
     public bool StartMuted { get; set; }
 }
 
+/// <summary>
+/// Embedded SidePane second screen (macOS; see SidePaneService.cs). Off by default so the agent never creates a
+/// virtual display or starts SidePaneHelper until the owner turns it on in Settings.
+/// </summary>
+public sealed class SidePaneConfig
+{
+    public bool Enabled { get; set; }
+    /// <summary>TCP port SidePaneHelper listens on for USB (adb reverse) or Wi-Fi video + touch streaming.</summary>
+    public int Port { get; set; } = 7337;
+    /// <summary>"extend" (virtual second display) or "mirror" (mirror main display).</summary>
+    public string Mode { get; set; } = "extend";
+    /// <summary>Where the virtual display sits relative to the main Mac screen: "right", "left", "above", "below".</summary>
+    public string Position { get; set; } = "right";
+    /// <summary>Use HEVC hardware encoding when available (falls back to H.264 automatically).</summary>
+    public bool PreferHevc { get; set; } = true;
+    /// <summary>Lower resolution/frame rate to save phone battery.</summary>
+    public bool BatterySaver { get; set; }
+    /// <summary>Optional path to the SidePaneHelper binary (never sent to the phone).</summary>
+    public string? HelperPath { get; set; }
+    /// <summary>True on macOS, where CGVirtualDisplay and ScreenCaptureKit are available.</summary>
+    public static bool PlatformSupported => OperatingSystem.IsMacOS();
+}
+
 public sealed class ObsConfig
 {
     public bool Enabled { get; set; }
@@ -1143,6 +1170,12 @@ public sealed partial class ConfigStore(string path)
         mic.MaxBufferMs = Math.Clamp(mic.MaxBufferMs, mic.LatencyMs + 20, 900);
         mic.Gain = double.IsFinite(mic.Gain) ? Math.Clamp(mic.Gain, 0, 8) : 1;
         mic.ServerPath = string.IsNullOrWhiteSpace(mic.ServerPath) ? null : mic.ServerPath.Trim();
+        c.SidePane ??= new();
+        var sp = c.SidePane;
+        sp.Port = Math.Clamp(sp.Port, 1024, 65535);
+        sp.Mode = string.Equals(sp.Mode?.Trim(), "mirror", StringComparison.OrdinalIgnoreCase) ? "mirror" : "extend";
+        sp.Position = sp.Position?.Trim().ToLowerInvariant() switch { "left" => "left", "above" => "above", "below" => "below", _ => "right" };
+        sp.HelperPath = string.IsNullOrWhiteSpace(sp.HelperPath) ? null : sp.HelperPath.Trim();
         c.Discord ??= new();
         c.Discord.ClientId = string.IsNullOrWhiteSpace(c.Discord.ClientId) ? null : c.Discord.ClientId.Trim();
         c.Discord.ClientSecret = string.IsNullOrWhiteSpace(c.Discord.ClientSecret) ? null : c.Discord.ClientSecret.Trim();
