@@ -3214,7 +3214,8 @@ setInterval(renderPhoneMicState, 2000);
 async function renderSidePaneState() {
   if (document.hidden || !$('sidePaneState') || osName !== 'macos') return;
   try {
-    const s = await (await fetch('/api/sidepane', { cache: 'no-store' })).json();
+    const res = await (await fetch('/api/sidepane', { cache: 'no-store' })).json();
+    const s = res.sidePane || res;
     const parts = [];
     if (!s.enabled) parts.push('Off');
     else if (s.active) parts.push('Streaming on port ' + s.port + ' (' + s.mode + ')');

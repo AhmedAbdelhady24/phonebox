@@ -104,12 +104,18 @@ public sealed class SidePaneService(ConfigStore cfg, PushStore push, ILogger<Sid
                 };
                 p.Exited += (_, _) =>
                 {
+                    bool owned;
                     lock (_lock)
                     {
-                        if (ReferenceEquals(_proc, p)) _proc = null;
+                        owned = ReferenceEquals(_proc, p);
+                        if (owned) _proc = null;
                     }
-                    p.Dispose();
-                    StateSignal.Poke();
+                    if (owned)
+                    {
+                        p.Dispose();
+                        EmitState(active: false, cfg.Get().SidePane);
+                        StateSignal.Poke();
+                    }
                 };
 
                 if (!p.Start())
@@ -152,8 +158,26 @@ public sealed class SidePaneService(ConfigStore cfg, PushStore push, ILogger<Sid
             {
                 if (!toStop.HasExited)
                 {
-                    toStop.Kill(entireProcessTree: true);
-                    toStop.WaitForExit(1500);
+                    // Send SIGTERM first on macOS so SidePaneHelper runs its clean shutdown (tearing down virtual display + adb reverse).
+                    if (OperatingSystem.IsMacOS())
+                    {
+                        try
+                        {
+                            using var term = Process.Start(new ProcessStartInfo("/bin/kill")
+                            {
+                                UseShellExecute = false,
+                                CreateNoWindow = true,
+                                ArgumentList = { "-TERM", toStop.Id.ToString() },
+                            });
+                            term?.WaitForExit(500);
+                        }
+                        catch { }
+                    }
+                    if (!toStop.WaitForExit(1500) && !toStop.HasExited)
+                    {
+                        toStop.Kill(entireProcessTree: true);
+                        toStop.WaitForExit(1500);
+                    }
                 }
             }
             catch { }
