@@ -14,6 +14,9 @@ people who proposed or prototyped something are credited in the [changelog](../C
 
 ## Contributions in progress
 
+- **Now Playing without a length** ([#932](https://github.com/ersinkoc/phonebox/issues/932)): no "0:00 / 0:00" when a
+  player reports no length (Firefox's MPRIS player); on Linux, among the playing players, one with a length is
+  preferred after the rule that keeps the shown player.
 - **Several Claude Code accounts** ([#538](https://github.com/ersinkoc/phonebox/issues/538)): an opt-in list of extra
   Claude Code folders (`claude.extraCredentialDirs`, `{ label, dir }`), each with its own quota card as
   `claude@<label>`, read-only tokens and no fallback to another account. In three pull requests: the setting and the
