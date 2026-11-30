@@ -74,7 +74,7 @@ public sealed class SidePaneTests
     [Fact]
     public void PhoneDevices_RecognizesSidePaneBuiltinCommand()
     {
-        Assert.True(PhoneDevices.IsDeviceCmd(PhoneDevices.SidePaneCmd));
+        Assert.True(PhoneDevices.IsCommand(PhoneDevices.SidePaneCmd));
         Assert.Equal("builtin:sidepane", PhoneDevices.SidePaneCmd);
     }
 }
