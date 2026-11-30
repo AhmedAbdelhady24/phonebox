@@ -18,7 +18,7 @@ public sealed class SidePaneTests
         cfg.SidePane.HelperPath = "/Users/example/secret/SidePaneHelper";
         cfg.Shortcuts.Add(new Shortcut { Id = "sidepane", Label = "Second Screen", Cmd = PhoneDevices.SidePaneCmd });
 
-        var json = JsonSerializer.Serialize(cfg.ToPublic());
+        var json = JsonSerializer.Serialize(cfg.ToPublic(), ConfigStore.WriteOpts);
         Assert.DoesNotContain("HelperPath", json, StringComparison.OrdinalIgnoreCase);
         Assert.DoesNotContain("/Users/example/secret/SidePaneHelper", json, StringComparison.Ordinal);
 
